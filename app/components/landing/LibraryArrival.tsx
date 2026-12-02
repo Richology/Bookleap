@@ -31,32 +31,25 @@ function appearanceDelay(index: number) {
 }
 
 type LibraryArrivalProps = {
-  onTitleReveal: () => void;
-  onComplete: () => void;
+  onComplete: (skipped: boolean) => void;
 };
 
-export function LibraryArrival({ onTitleReveal, onComplete }: LibraryArrivalProps) {
+export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
   const [phase, setPhase] = useState<"loading" | "empty" | "arriving" | "clearing" | "complete">("loading");
   const [spriteReady, setSpriteReady] = useState(false);
-  const revealedRef = useRef(false);
   const completeRef = useRef(false);
   const startedRef = useRef(false);
   const canStartRef = useRef(false);
   const spriteReadyRef = useRef(false);
 
-  const revealHome = useCallback(() => {
-    if (revealedRef.current) return;
-    revealedRef.current = true;
-    onTitleReveal();
-  }, [onTitleReveal]);
-
-  const finish = useCallback(() => {
+  const finish = useCallback((skipped: boolean) => {
     if (completeRef.current) return;
     completeRef.current = true;
     setPhase("complete");
-    revealHome();
-    onComplete();
-  }, [onComplete, revealHome]);
+    onComplete(skipped);
+  }, [onComplete]);
+
+  const skip = useCallback(() => finish(true), [finish]);
 
   const startArrival = useCallback(() => {
     if (startedRef.current) return;
@@ -67,7 +60,7 @@ export function LibraryArrival({ onTitleReveal, onComplete }: LibraryArrivalProp
   useEffect(() => {
     const shouldSkip = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (shouldSkip) {
-      const skipTimer = window.setTimeout(finish, 0);
+      const skipTimer = window.setTimeout(skip, 0);
       return () => window.clearTimeout(skipTimer);
     }
 
@@ -79,10 +72,12 @@ export function LibraryArrival({ onTitleReveal, onComplete }: LibraryArrivalProp
       if (spriteReadyRef.current) {
         startArrival();
       } else {
-        finish();
+        skip();
       }
     }, MAX_PREPARE_DURATION);
-    const totalTimer = window.setTimeout(finish, MAX_TOTAL_DURATION);
+    const totalTimer = window.setTimeout(() => {
+      if (!startedRef.current) skip();
+    }, MAX_TOTAL_DURATION);
     const sprite = new window.Image();
 
     sprite.onload = () => {
@@ -90,7 +85,7 @@ export function LibraryArrival({ onTitleReveal, onComplete }: LibraryArrivalProp
       setSpriteReady(true);
       if (canStartRef.current) startArrival();
     };
-    sprite.onerror = finish;
+    sprite.onerror = skip;
     sprite.fetchPriority = "high";
     sprite.src = "/textures/library-wall-sprite-v2.webp";
 
@@ -101,7 +96,7 @@ export function LibraryArrival({ onTitleReveal, onComplete }: LibraryArrivalProp
       sprite.onload = null;
       sprite.onerror = null;
     };
-  }, [finish, startArrival]);
+  }, [skip, startArrival]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -121,16 +116,15 @@ export function LibraryArrival({ onTitleReveal, onComplete }: LibraryArrivalProp
     if (phase !== "arriving") return;
 
     const clearTimer = window.setTimeout(() => {
-      revealHome();
       setPhase("clearing");
     }, ARRIVAL_DURATION + DISPLAY_DURATION);
 
     return () => window.clearTimeout(clearTimer);
-  }, [phase, revealHome]);
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "clearing") return;
-    const completeTimer = window.setTimeout(finish, CLEAR_DURATION);
+    const completeTimer = window.setTimeout(() => finish(false), CLEAR_DURATION);
     return () => window.clearTimeout(completeTimer);
   }, [finish, phase]);
 
@@ -179,7 +173,7 @@ export function LibraryArrival({ onTitleReveal, onComplete }: LibraryArrivalProp
         })}
       </div>
 
-      <button type="button" className="library-arrival__skip" onPointerDown={finish} onClick={finish}>
+      <button type="button" className="library-arrival__skip" onPointerDown={skip} onClick={skip}>
         跳过
       </button>
       </section>

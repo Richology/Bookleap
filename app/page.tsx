@@ -12,6 +12,7 @@ import { NeedAHand } from "./components/landing/NeedAHand";
 import { ScrollSection } from "./components/landing/ScrollSection";
 import { Testimonials } from "./components/landing/Testimonials";
 import { WorkbenchStory } from "./components/landing/WorkbenchStory";
+import { TextType } from "./components/landing/TextType";
 import { LibraryArrival } from "./components/landing/LibraryArrival";
 import { buildFaqJsonLd, buildHomeJsonLd } from "@/lib/seo";
 
@@ -42,7 +43,7 @@ const ANALYSIS_FACETS = [
   },
 ];
 
-const HERO_TITLE_LINES = ["让一本好书", "变成一次清醒的决策"];
+const HERO_SENTENCES = ["让一本好书\n变成一次清醒的决策", "一起探索 AI 时代\n读书成长的新方式"];
 
 const HERO_FEATURES = [
   { title: "卡片阅读", detail: "把核心观点拆成可回顾的知识卡" },
@@ -135,21 +136,27 @@ export default function HomeV2Page() {
   const [heroTextPhase, setHeroTextPhase] = useState(0);
   const [introTextStarted, setIntroTextStarted] = useState(false);
   const [introComplete, setIntroComplete] = useState(false);
-  const startIntroText = useCallback(() => setIntroTextStarted(true), []);
-  const finishIntro = useCallback(() => setIntroComplete(true), []);
+  const [introSkipped, setIntroSkipped] = useState(false);
+  const finishIntro = useCallback((skipped: boolean) => {
+    setIntroSkipped(skipped);
+    setIntroComplete(true);
+  }, []);
 
   useEffect(() => {
-    if (!introTextStarted) return;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    timers.push(setTimeout(() => setHeroTextPhase(1), 120));
-    return () => timers.forEach(clearTimeout);
-  }, [introTextStarted]);
+    if (!introComplete || introSkipped) return;
+    // Allow the uncovered homepage to paint before mounting the animated cursor.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setIntroTextStarted(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [introComplete, introSkipped]);
 
   useEffect(() => {
-    if (!introComplete) return;
+    if (!introComplete || introSkipped) return;
     const timer = setTimeout(() => setHeroTextPhase(2), 320);
     return () => clearTimeout(timer);
-  }, [introComplete]);
+  }, [introComplete, introSkipped]);
+
 
   const facetsRef = useRef<HTMLDivElement>(null);
   const [facetsVisible, setFacetsVisible] = useState(false);
@@ -173,60 +180,31 @@ export default function HomeV2Page() {
 
   return (
     <>
-      <LibraryArrival
-        onTitleReveal={startIntroText}
-        onComplete={finishIntro}
-      />
+      {!introComplete && <LibraryArrival onComplete={finishIntro} />}
       <JsonLd data={buildHomeJsonLd()} />
       <JsonLd data={buildFaqJsonLd(FAQ_ITEMS)} />
       <HomeV2Nav />
 
       <main className="archive-atmosphere relative overflow-x-clip text-[var(--ink)]">
-        <section className="relative min-h-[calc(100vh-72px)] px-6 pb-16 pt-24 md:px-10 md:pb-20 md:pt-28">
+        <section className="relative min-h-[calc(100vh-72px)] bg-white px-6 pb-16 pt-24 md:px-10 md:pb-20 md:pt-28">
           <div className="relative mx-auto flex min-h-[calc(100vh-144px)] max-w-[1540px] flex-col items-center justify-center text-center">
-            <div className="max-w-[980px]">
+            <div className={`w-full max-w-[980px] ${introSkipped ? "[&_*]:transition-none!" : ""}`}>
               <h1
-                className={`font-editorial text-[2.45rem] font-semibold leading-[1.06] text-[var(--ink)] sm:text-[4rem] lg:text-[5.4rem] ${introTextStarted ? "relative z-[101]" : ""}`}
-                aria-label="让一本好书 变成一次清醒的决策"
-                style={{
-                  color: introTextStarted && !introComplete ? "oklch(93% 0.014 85)" : "var(--ink)",
-                  transition: "color 640ms cubic-bezier(0.16, 1, 0.3, 1)",
-                }}
+                className="font-editorial text-[clamp(1.9rem,9vw,5.4rem)] font-semibold leading-[1.17] text-[var(--ink)]"
+                aria-label={HERO_SENTENCES.map(text => text.replace("\n", "")).join("。")}
               >
-                {HERO_TITLE_LINES.map((line, lineIndex) => {
-                  const offset = HERO_TITLE_LINES.slice(0, lineIndex).join("").length;
-                  return (
-                    <span
-                      key={line}
-                      className={`block ${lineIndex === 1 ? "mt-3" : ""}`}
-                      aria-hidden="true"
-                    >
-                      {Array.from(line).map((char, charIndex) => (
-                        <span
-                          key={`${line}-${charIndex}`}
-                          className="inline-block"
-                          style={{
-                            opacity: heroTextPhase >= 1 ? 1 : 0,
-                            transform: heroTextPhase >= 1 ? "none" : "translateY(0.18em)",
-                            filter: heroTextPhase >= 1 ? "blur(0)" : "blur(4px)",
-                            transition:
-                              "opacity 0.42s ease, transform 0.42s ease, filter 0.42s ease",
-                            transitionDelay: `${(offset + charIndex) * 72}ms`,
-                          }}
-                        >
-                          {char}
-                        </span>
-                      ))}
-                    </span>
-                  );
-                })}
+                {introTextStarted || introSkipped ? (
+                  <TextType sentences={HERO_SENTENCES} startFilled={introSkipped} />
+                ) : (
+                  <span aria-hidden="true" className="invisible block whitespace-pre-line">{HERO_SENTENCES[0]}</span>
+                )}
               </h1>
               <p
                 className="mx-auto mt-7 max-w-[660px] text-base leading-8 text-[var(--ink-soft)] md:text-[1.08rem]"
                 style={{
-                  opacity: heroTextPhase >= 2 ? 1 : 0,
-                  transform: heroTextPhase >= 2 ? "none" : "translateY(16px)",
-                  filter: heroTextPhase >= 2 ? "blur(0)" : "blur(6px)",
+                  opacity: introSkipped || heroTextPhase >= 2 ? 1 : 0,
+                  transform: introSkipped || heroTextPhase >= 2 ? "none" : "translateY(16px)",
+                  filter: introSkipped || heroTextPhase >= 2 ? "blur(0)" : "blur(6px)",
                   transition: "opacity 0.7s ease, transform 0.7s ease, filter 0.7s ease",
                 }}
               >
@@ -235,8 +213,8 @@ export default function HomeV2Page() {
               <div
                 className="mt-8 flex flex-col items-center gap-4"
                 style={{
-                  opacity: heroTextPhase >= 2 ? 1 : 0,
-                  transform: heroTextPhase >= 2 ? "none" : "translateY(18px) scale(0.95)",
+                  opacity: introSkipped || heroTextPhase >= 2 ? 1 : 0,
+                  transform: introSkipped || heroTextPhase >= 2 ? "none" : "translateY(18px) scale(0.95)",
                   transition: "opacity 0.6s ease, transform 0.6s cubic-bezier(0.34,1.56,0.64,1)",
                 }}
               >
