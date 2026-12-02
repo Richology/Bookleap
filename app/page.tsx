@@ -313,8 +313,8 @@ export default function HomeV2Page() {
           <section className="px-6 pb-20 pt-8 md:px-10 md:pb-24 md:pt-12">
             <div className="bookleap-closing-cta relative mx-auto flex min-h-[380px] max-w-[1440px] flex-col items-center justify-center overflow-hidden rounded-xl bg-[var(--ink)] px-6 pb-16 pt-28 text-center text-[#faf7f6] md:min-h-[460px] md:px-10 md:pb-20 md:pt-32">
               <ClosingShelfTexture />
-              <div className="relative z-10 max-w-[900px]">
-                <h2 className="font-editorial text-[2.5rem] font-semibold leading-[1.12] tracking-[-0.04em] text-white md:text-[3.25rem]">
+              <div className="relative z-10 w-full @container">
+                <h2 className="font-editorial whitespace-nowrap text-[min(5.5cqi,3.25rem)] font-semibold leading-[1.12] tracking-[-0.04em] text-white">
                   「时间才是我们成长时付出的最大成本」
                 </h2>
                 <p className="mx-auto mt-5 max-w-[560px] text-sm leading-7 text-white/75 md:text-base">
