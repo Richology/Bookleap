@@ -6,8 +6,11 @@ const COVER_COUNT = 222;
 const MIN_PREPARE_DURATION = 450;
 const MAX_PREPARE_DURATION = 6500;
 const MAX_TOTAL_DURATION = 8000;
-const SPRITE_COLUMNS = 23;
-const SPRITE_ROWS = 10;
+const PHONE_MEDIA = "((max-width: 640px) or ((pointer: coarse) and (max-height: 500px)))";
+const desktopSprite = { src: "/textures/library-wall-sprite-v2.webp", columns: 23, rows: 10 };
+// The phone sprite packs the first 11 covers of each of the 8 portrait shelves.
+// Landscape joins adjacent rows so turning the phone needs no second download.
+const phoneSprite = { src: "/textures/library-wall-mobile-v1.webp", columns: 11, rows: 8 };
 const desktopDurations = { empty: 700, arriving: 3100, clearing: 2200 };
 const mobileDurations = { empty: 0, arriving: 4000, clearing: 1500 };
 
@@ -19,15 +22,15 @@ function splitEvenly(books: number[], count: number) {
   );
 }
 
+const mobileCovers = coverIndices.slice(0, phoneSprite.columns * phoneSprite.rows);
 const layouts = {
   desktop: splitEvenly(coverIndices, 10),
-  portrait: splitEvenly(coverIndices, 8),
-  landscape: splitEvenly(coverIndices, 4),
+  portrait: splitEvenly(mobileCovers, phoneSprite.rows),
+  landscape: splitEvenly(mobileCovers, phoneSprite.rows / 2),
 };
 
 function getLayout() {
-  const phone = window.matchMedia("(max-width: 640px), (pointer: coarse) and (max-height: 500px) and (orientation: landscape)");
-  if (!phone.matches) return "desktop";
+  if (!window.matchMedia(PHONE_MEDIA).matches) return "desktop";
   return window.innerWidth > window.innerHeight ? "landscape" : "portrait";
 }
 
@@ -56,7 +59,7 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
   const mobile = layout !== "desktop";
   const [paused, setPaused] = useState(false);
   const elapsed = useRef({ phase: "loading" as ArrivalPhase, ms: 0 });
-  const [spriteReady, setSpriteReady] = useState(false);
+  const sheet = mobile ? phoneSprite : desktopSprite;
   const completeRef = useRef(false);
   const startedRef = useRef(false);
   const canStartRef = useRef(false);
@@ -84,10 +87,11 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
       return () => window.clearTimeout(skipTimer);
     }
 
+    const phone = window.matchMedia(PHONE_MEDIA).matches;
     const minimumTimer = window.setTimeout(() => {
       canStartRef.current = true;
       if (spriteReadyRef.current) startArrival();
-    }, getLayout() === "desktop" ? MIN_PREPARE_DURATION : 0);
+    }, phone ? 0 : MIN_PREPARE_DURATION);
     const maximumTimer = window.setTimeout(() => {
       if (spriteReadyRef.current) {
         startArrival();
@@ -102,12 +106,11 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
 
     sprite.onload = () => {
       spriteReadyRef.current = true;
-      setSpriteReady(true);
       if (canStartRef.current) startArrival();
     };
     sprite.onerror = skip;
     sprite.fetchPriority = "high";
-    sprite.src = "/textures/library-wall-sprite-v2.webp";
+    sprite.src = phone ? phoneSprite.src : desktopSprite.src;
 
     return () => {
       window.clearTimeout(minimumTimer);
@@ -155,7 +158,14 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
 
   return (
     <>
-      <link rel="preload" as="image" href="/textures/library-wall-sprite-v2.webp" fetchPriority="high" />
+      <link
+        rel="preload" as="image" href={phoneSprite.src} fetchPriority="high"
+        media={`(prefers-reduced-motion: no-preference) and ${PHONE_MEDIA}`}
+      />
+      <link
+        rel="preload" as="image" href={desktopSprite.src} fetchPriority="high"
+        media={`(prefers-reduced-motion: no-preference) and (not ${PHONE_MEDIA})`}
+      />
       <section
         className={`library-arrival library-arrival--${phase}${mobile ? " library-arrival--mobile" : ""}`}
         data-layout={layout}
@@ -165,6 +175,10 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
         <div className="library-arrival__halo" aria-hidden="true" />
         <div
           className="library-arrival__wall"
+          style={{
+            "--library-sprite": `url("${sheet.src}")`,
+            "--library-sprite-size": `${sheet.columns * 100}% ${sheet.rows * 100}%`,
+          } as CSSProperties}
           aria-hidden="true"
           onPointerDown={event => {
             if (!mobile || !event.isPrimary || event.button !== 0 || phase === "loading") return;
@@ -174,7 +188,7 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
           onLostPointerCapture={() => setPaused(false)}
         >
           {layouts[layout].map((books, index) => (
-            <Shelf key={index} books={books} mobile={mobile} spriteReady={spriteReady} />
+            <Shelf key={index} books={phase === "loading" ? [] : books} mobile={mobile} />
           ))}
         </div>
         {mobile && phase !== "loading" && <span className="library-arrival__count">{COVER_COUNT} 本</span>}
@@ -184,29 +198,30 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
   );
 }
 
-function Shelf({ books, mobile, spriteReady }: { books: number[]; mobile: boolean; spriteReady: boolean }) {
+function Shelf({ books, mobile }: { books: number[]; mobile: boolean }) {
+  const { columns, rows } = mobile ? phoneSprite : desktopSprite;
   return (
     <div className="library-arrival__shelf">
       <div
         className="library-arrival__books"
-        style={{ gridTemplateColumns: `repeat(${books.length}, minmax(0, 1fr))` }}
+        style={books.length && !mobile ? { gridTemplateColumns: `repeat(${books.length}, minmax(0, 1fr))` } : undefined}
       >
         {/* Keep shelf positions mounted so rotation doesn't replay every entrance. */}
         {books.map((coverIndex, position) => {
           const tilt = ((coverIndex * 13) % 5) - 2;
           const lift = ((coverIndex * 7) % 4) - 1;
-          const spriteColumn = (coverIndex - 1) % SPRITE_COLUMNS;
-          const spriteRow = Math.floor((coverIndex - 1) / SPRITE_COLUMNS);
+          const spriteColumn = (coverIndex - 1) % columns;
+          const spriteRow = Math.floor((coverIndex - 1) / columns);
           const bookStyle = {
             transform: mobile ? undefined : `translateY(${lift}px) rotate(${tilt * 0.42}deg)`,
-            backgroundPosition: `${(spriteColumn / (SPRITE_COLUMNS - 1)) * 100}% ${(spriteRow / (SPRITE_ROWS - 1)) * 100}%`,
+            backgroundPosition: `${(spriteColumn / (columns - 1)) * 100}% ${(spriteRow / (rows - 1)) * 100}%`,
             "--library-appear-delay": `${mobile ? 120 + appearanceDelay(coverIndex) * 0.25 : appearanceDelay(coverIndex)}ms`,
             "--library-disappear-delay": `${disappearanceDelay(coverIndex) * (mobile ? 0.62 : 1)}ms`,
           } as CSSProperties;
 
           return (
             <div
-              className={`library-arrival__book${spriteReady ? " library-arrival__book--loaded" : ""}`}
+              className="library-arrival__book"
               key={position}
               style={bookStyle}
             />

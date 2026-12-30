@@ -58,7 +58,7 @@ const NAV_ITEMS = [
   { label: "常见问题", anchor: "#faq" },
 ];
 
-function HomeV2Nav() {
+function HomeV2Nav({ introComplete }: { introComplete: boolean }) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -118,6 +118,7 @@ function HomeV2Nav() {
           </a>
           <Link
             href="/workspace"
+            prefetch={introComplete ? null : false}
             className="rounded-md bg-[var(--ink)] px-4 py-2 text-[13px] font-medium text-[#faf7f6] transition-all hover:opacity-92 active:scale-[0.97]"
           >
             进入工作台
@@ -183,7 +184,7 @@ export default function HomeV2Page() {
       {!introComplete && <LibraryArrival onComplete={finishIntro} />}
       <JsonLd data={buildHomeJsonLd()} />
       <JsonLd data={buildFaqJsonLd(FAQ_ITEMS)} />
-      <HomeV2Nav />
+      <HomeV2Nav introComplete={introComplete} />
 
       <main className="archive-atmosphere relative overflow-x-clip text-[var(--ink)]">
         <section className="relative min-h-[calc(100vh-72px)] bg-white px-6 pb-16 pt-24 md:px-10 md:pb-20 md:pt-28">
@@ -290,7 +291,7 @@ export default function HomeV2Page() {
         <ScrollSection>
           <section className="px-6 pb-20 pt-8 md:px-10 md:pb-24 md:pt-12">
             <div className="bookleap-closing-cta relative mx-auto flex min-h-[380px] max-w-[1440px] flex-col items-center justify-center overflow-hidden rounded-xl bg-[var(--ink)] px-6 pb-16 pt-28 text-center text-[#faf7f6] md:min-h-[460px] md:px-10 md:pb-20 md:pt-32">
-              <ClosingShelfTexture />
+              {introComplete && <ClosingShelfTexture />}
               <div className="relative z-10 w-full @container">
                 <h2 className="font-editorial whitespace-nowrap text-[min(5.5cqi,3.25rem)] font-semibold leading-[1.12] tracking-[-0.04em] text-white">
                   「时间才是我们成长时付出的最大成本」

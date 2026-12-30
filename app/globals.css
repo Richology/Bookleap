@@ -263,15 +263,12 @@ select {
   min-width: 0;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-}
-
-.library-arrival__book--loaded {
   border: 1px solid rgb(231 193 125 / 0.14);
   border-bottom: 0;
   background-color: oklch(21% 0.016 248);
-  background-image: url("/textures/library-wall-sprite-v2.webp");
+  background-image: var(--library-sprite);
   background-repeat: no-repeat;
-  background-size: 2300% 1000%;
+  background-size: var(--library-sprite-size);
   box-shadow: 0 0 11px rgb(0 0 0 / 0.25);
 }
 
@@ -370,60 +367,83 @@ select {
   to { opacity: 1; }
 }
 
+/* Paint the empty phone shelves with the first HTML, before hydration. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .library-arrival--loading .library-arrival__wall {
+    visibility: visible;
+    animation: library-arrival-appear-mobile 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .library-arrival--loading .library-arrival__shelf:nth-child(n + 9) {
+    display: none;
+  }
+
+  @media (orientation: landscape) {
+    .library-arrival--loading .library-arrival__shelf:nth-child(n + 5) {
+      display: none;
+    }
+  }
+
+  .library-arrival {
+    --library-step: 13.1vw;
+
+    @media (orientation: landscape) {
+      --library-step: 6.55vw;
+    }
+
+    .library-arrival__wall {
+      display: grid;
+      grid-auto-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
+      height: 100%;
+      padding: max(1.5vh, env(safe-area-inset-top)) 0 calc(66px + env(safe-area-inset-bottom));
+      overflow: hidden;
+      touch-action: pinch-zoom;
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+
+    .library-arrival__shelf {
+      height: auto;
+      grid-template-rows: minmax(0, 1fr) 5px;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 0;
+      transform: none;
+      background: linear-gradient(180deg, rgb(3 9 15 / 0.46), transparent 46%);
+    }
+
+    .library-arrival__books {
+      display: flex;
+      /* Cover the viewport plus the shelf offset and one step on short screens. */
+      min-width: calc(107% + var(--library-step));
+      justify-content: space-between;
+      gap: calc(var(--library-step) * 0.084);
+      padding: 7px 0 0;
+      overflow: visible;
+      background: none;
+      transform: translateX(-3vw);
+    }
+
+    .library-arrival__shelf:nth-child(3n) .library-arrival__books {
+      transform: translateX(-7vw);
+    }
+
+    .library-arrival__book {
+      flex: none;
+      width: auto;
+      height: min(calc(var(--library-step) * 1.375), 100%);
+      margin-bottom: 0;
+    }
+
+    .library-arrival__skip {
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      min-height: 44px;
+      animation-delay: 0ms;
+    }
+  }
+}
+
 .library-arrival--mobile {
-  --library-step: 13.1vw;
-
-  &[data-layout="landscape"] {
-    --library-step: 6.55vw;
-  }
-
-  .library-arrival__wall {
-    display: grid;
-    grid-auto-rows: minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr);
-    height: 100%;
-    padding: max(1.5vh, env(safe-area-inset-top)) 0 calc(66px + env(safe-area-inset-bottom));
-    overflow: hidden;
-    touch-action: pinch-zoom;
-    -webkit-touch-callout: none;
-    user-select: none;
-  }
-
-  .library-arrival__shelf {
-    height: auto;
-    grid-template-rows: minmax(0, 1fr) 5px;
-    grid-template-columns: minmax(0, 1fr);
-    padding: 0;
-    transform: none;
-    background: linear-gradient(180deg, rgb(3 9 15 / 0.46), transparent 46%);
-  }
-
-  .library-arrival__books {
-    display: flex;
-    gap: calc(var(--library-step) * 0.084);
-    padding: 7px 0 0;
-    overflow: visible;
-    background: none;
-    transform: translateX(-3vw);
-  }
-
-  .library-arrival__shelf:nth-child(3n) .library-arrival__books {
-    transform: translateX(-7vw);
-  }
-
-  .library-arrival__book {
-    flex: none;
-    width: auto;
-    height: min(calc(var(--library-step) * 1.375), 100%);
-    margin-bottom: 0;
-  }
-
-  .library-arrival__skip {
-    bottom: calc(14px + env(safe-area-inset-bottom));
-    min-height: 44px;
-    animation-delay: 0ms;
-  }
-
   .library-arrival__count {
     position: absolute;
     z-index: 3;
