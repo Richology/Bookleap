@@ -1,5 +1,6 @@
 "use client";
 
+import "./landing.css";
 import Link from "next/link";
 import { BrandLogo } from "./components/BrandLogo";
 import { useCallback, useEffect, useRef, useState } from "react";

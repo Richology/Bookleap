@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
-        source: "/textures/library-wall-mobile-v1.webp",
+        source: "/textures/library-wall-mobile-v1.:format(webp|avif)",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {

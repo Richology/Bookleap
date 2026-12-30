@@ -157,7 +157,7 @@ BookLeap 是一个面向中文深度阅读者的 AI 电子书分析与阅读训�
 
 本项目的动画是产品体验的一部分，不应在常规重构中随意删除或统一成一种过渡。
 
-主要动画集中在 `app/globals.css`，交互状态集中在对应 React 组件：
+官网动画在 `app/landing.css`，工作台动画在 `app/workspace/workspace.css`，交互状态由对应的 React 组件管理。
 
 - `LibraryArrival`：书墙加载、书本出现、聚拢、消失和跳过逻辑。
 - 首页 Hero：逐字淡入、位移和模糊消散。
@@ -193,7 +193,10 @@ app/
     workspace/               工作台壳层、侧栏、标签页、工具栏
   hooks/                     UI Hook
   workspace/                 工作台页面和 metadata
-  globals.css                全局主题、组件样式和动画关键帧
+  workspace/workspace.css    工作台专用样式与动画
+  globals.css                全局基础样式和共享组件样式
+  theme.css                  共享 Tailwind 主题变量
+  landing.css                官网专用样式与书墙动画
   page.tsx                   当前官网首页
 lib/
   bookAnalysis/              章节抽样、上下文与证据逻辑
@@ -220,7 +223,7 @@ types/                       跨模块 TypeScript 类型
 
 ### `app/globals.css`
 
-同时承载官网和工作台样式、主题变量及大量关键帧。修改通用变量前，检查 `/`、`/workspace`、`/v1` 以及弹窗/导出预览是否受影响。
+官网和工作台共用基础样式与 `app/theme.css`，各自的 CSS 入口通过 `@source` 按目录生成 Tailwind 工具类。组件移到新目录时，检查对应入口的扫描范围。修改通用变量前，检查 `/`、`/workspace`、`/v1` 以及弹窗/导出预览是否受影响。
 
 ### Prompt 与生成函数
 

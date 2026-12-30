@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
+import "./workspace.css";
 
 export const metadata: Metadata = {
   title: {

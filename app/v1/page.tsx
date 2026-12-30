@@ -1,5 +1,6 @@
 "use client";
 
+import "../landing.css";
 import { useEffect, useRef, useState } from "react";
 import { BookComparison } from "../components/landing/BookComparison";
 import { BookLeapCTA } from "../components/landing/BookLeapCTA";

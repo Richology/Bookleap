@@ -5,12 +5,16 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CS
 const COVER_COUNT = 222;
 const MIN_PREPARE_DURATION = 450;
 const MAX_PREPARE_DURATION = 6500;
-const MAX_TOTAL_DURATION = 8000;
 const PHONE_MEDIA = "((max-width: 640px) or ((pointer: coarse) and (max-height: 500px)))";
 const desktopSprite = { src: "/textures/library-wall-sprite-v2.webp", columns: 23, rows: 10 };
 // The phone sprite packs the first 11 covers of each of the 8 portrait shelves.
 // Landscape joins adjacent rows so turning the phone needs no second download.
-const phoneSprite = { src: "/textures/library-wall-mobile-v1.webp", columns: 11, rows: 8 };
+const phoneSprite = {
+  src: "/textures/library-wall-mobile-v1.webp",
+  avif: "/textures/library-wall-mobile-v1.avif",
+  columns: 11,
+  rows: 8,
+};
 const desktopDurations = { empty: 700, arriving: 3100, clearing: 2200 };
 const mobileDurations = { empty: 0, arriving: 4000, clearing: 1500 };
 
@@ -63,7 +67,8 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
   const completeRef = useRef(false);
   const startedRef = useRef(false);
   const canStartRef = useRef(false);
-  const spriteReadyRef = useRef(false);
+  const spriteRef = useRef<HTMLImageElement>(null);
+  const [phoneSrc, setPhoneSrc] = useState(phoneSprite.src);
 
   const finish = useCallback((skipped: boolean) => {
     if (completeRef.current) return;
@@ -87,35 +92,30 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
       return () => window.clearTimeout(skipTimer);
     }
 
+    const sprite = spriteRef.current;
+    if (!sprite) return;
     const phone = window.matchMedia(PHONE_MEDIA).matches;
-    const minimumTimer = window.setTimeout(() => {
-      canStartRef.current = true;
-      if (spriteReadyRef.current) startArrival();
-    }, phone ? 0 : MIN_PREPARE_DURATION);
-    const maximumTimer = window.setTimeout(() => {
-      if (spriteReadyRef.current) {
-        startArrival();
-      } else {
-        skip();
-      }
-    }, MAX_PREPARE_DURATION);
-    const totalTimer = window.setTimeout(() => {
-      if (!startedRef.current) skip();
-    }, MAX_TOTAL_DURATION);
-    const sprite = new window.Image();
-
-    sprite.onload = () => {
-      spriteReadyRef.current = true;
+    const ready = () => {
+      if (sprite.currentSrc.endsWith(phoneSprite.avif)) setPhoneSrc(phoneSprite.avif);
       if (canStartRef.current) startArrival();
     };
+    sprite.onload = ready;
     sprite.onerror = skip;
-    sprite.fetchPriority = "high";
-    sprite.src = phone ? phoneSprite.src : desktopSprite.src;
+    const minimumTimer = window.setTimeout(() => {
+      canStartRef.current = true;
+      // The browser can finish the selected <picture> source before hydration.
+      if (sprite.complete) {
+        if (sprite.naturalWidth) ready();
+        else skip();
+      }
+    }, phone ? 0 : MIN_PREPARE_DURATION);
+    const maximumTimer = window.setTimeout(() => {
+      if (!startedRef.current) skip();
+    }, MAX_PREPARE_DURATION);
 
     return () => {
       window.clearTimeout(minimumTimer);
       window.clearTimeout(maximumTimer);
-      window.clearTimeout(totalTimer);
       sprite.onload = null;
       sprite.onerror = null;
     };
@@ -158,14 +158,13 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
 
   return (
     <>
-      <link
-        rel="preload" as="image" href={phoneSprite.src} fetchPriority="high"
-        media={`(prefers-reduced-motion: no-preference) and ${PHONE_MEDIA}`}
-      />
-      <link
-        rel="preload" as="image" href={desktopSprite.src} fetchPriority="high"
-        media={`(prefers-reduced-motion: no-preference) and (not ${PHONE_MEDIA})`}
-      />
+      <picture hidden>
+        <source media="(prefers-reduced-motion: reduce)" srcSet="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" />
+        <source media={PHONE_MEDIA} type="image/avif" srcSet={phoneSprite.avif} />
+        <source media={PHONE_MEDIA} srcSet={phoneSprite.src} />
+        {/* Native selection shares the original sprite URL with the CSS backgrounds. */}
+        <img ref={spriteRef} src={desktopSprite.src} fetchPriority="high" alt="" />
+      </picture>
       <section
         className={`library-arrival library-arrival--${phase}${mobile ? " library-arrival--mobile" : ""}`}
         data-layout={layout}
@@ -176,7 +175,7 @@ export function LibraryArrival({ onComplete }: LibraryArrivalProps) {
         <div
           className="library-arrival__wall"
           style={{
-            "--library-sprite": `url("${sheet.src}")`,
+            "--library-sprite": `url("${mobile ? phoneSrc : desktopSprite.src}")`,
             "--library-sprite-size": `${sheet.columns * 100}% ${sheet.rows * 100}%`,
           } as CSSProperties}
           aria-hidden="true"
